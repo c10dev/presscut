@@ -1,0 +1,316 @@
+import AVFoundation
+import AppKit
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class EditorStore {
+    var project: PressCutProject
+    var projectRoot: URL
+    var projectFileURL: URL
+    var selectedClipID: String?
+    var currentFrame: Int = 0
+    var isPlaying: Bool = false
+    var statusMessage: String = "Ready"
+    var isExporting: Bool = false
+    var exportProgress: Double = 0
+
+    private var timer: Timer?
+    private var audioPlayer: AVAudioPlayer?
+    private var playingClipID: String?
+
+    init() {
+        let root = EditorStore.detectProjectRoot()
+        self.projectRoot = root
+        let fileURL = root.appendingPathComponent("projects/shorts_01.json")
+        self.projectFileURL = fileURL
+
+        if let data = try? Data(contentsOf: fileURL),
+           var loaded = try? JSONDecoder().decode(PressCutProject.self, from: data) {
+            loaded.recalculateTimeline()
+            self.project = loaded
+            self.selectedClipID = loaded.clips.first?.id
+        } else {
+            var fallback = PressCutProject(
+                id: "untitled",
+                title: "PressCut Editorial Project",
+                format: "shorts",
+                fps: 30,
+                width: 1080,
+                height: 1920,
+                totalFrames: 180,
+                brandSymbol: nil,
+                clips: [
+                    CutClip(
+                        id: "clip_01",
+                        sceneType: "headline_card",
+                        kicker: "EDITORIAL",
+                        headline: "첫 번째 컷을 편집하세요",
+                        accent: "#D9383A",
+                        mode: "overlay",
+                        text: "PressCut Native macOS Cut-Editor",
+                        chunks: ["PressCut Native macOS Cut-Editor"],
+                        audio: nil,
+                        broll: nil,
+                        startFrame: 0,
+                        durationInFrames: 120,
+                        gapAfterFrames: 5
+                    )
+                ]
+            )
+            fallback.recalculateTimeline()
+            self.project = fallback
+            self.selectedClipID = fallback.clips.first?.id
+        }
+    }
+
+    static func detectProjectRoot() -> URL {
+        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        if FileManager.default.fileExists(atPath: cwd.appendingPathComponent("projects/shorts_01.json").path) {
+            return cwd
+        }
+        let parent = cwd.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: parent.appendingPathComponent("projects/shorts_01.json").path) {
+            return parent
+        }
+        return URL(fileURLWithPath: "/Users/c10/.gemini/antigravity/scratch/presscut")
+    }
+
+    func resolvePublicURL(_ relativePath: String?) -> URL? {
+        guard let relativePath, !relativePath.isEmpty else { return nil }
+        if relativePath.hasPrefix("/") {
+            return URL(fileURLWithPath: relativePath)
+        }
+        return projectRoot.appendingPathComponent("public").appendingPathComponent(relativePath)
+    }
+
+    func togglePlay() {
+        if isPlaying { pause() } else { play() }
+    }
+
+    func play() {
+        guard !isPlaying else { return }
+        if currentFrame >= project.totalFrames - 1 {
+            currentFrame = 0
+        }
+        isPlaying = true
+        syncAudioForCurrentFrame(forceStart: true)
+
+        let interval = 1.0 / Double(max(1, project.fps))
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.tickFrame()
+            }
+        }
+    }
+
+    func pause() {
+        isPlaying = false
+        timer?.invalidate()
+        timer = nil
+        audioPlayer?.stop()
+        playingClipID = nil
+    }
+
+    func seek(to frame: Int) {
+        currentFrame = max(0, min(project.totalFrames - 1, frame))
+        if isPlaying {
+            syncAudioForCurrentFrame(forceStart: true)
+        } else {
+            audioPlayer?.stop()
+            playingClipID = nil
+        }
+    }
+
+    private func tickFrame() {
+        if currentFrame + 1 >= project.totalFrames {
+            pause()
+            return
+        }
+        currentFrame += 1
+        syncAudioForCurrentFrame(forceStart: false)
+    }
+
+    private func syncAudioForCurrentFrame(forceStart: Bool) {
+        guard let (_, clip) = project.activeClip(at: currentFrame) else { return }
+        let localFrame = currentFrame - clip.startFrame
+        if localFrame >= clip.durationInFrames {
+            if playingClipID != nil {
+                audioPlayer?.stop()
+                playingClipID = nil
+            }
+            return
+        }
+        if !forceStart && playingClipID == clip.id { return }
+
+        audioPlayer?.stop()
+        playingClipID = clip.id
+        guard let url = resolvePublicURL(clip.audio),
+              FileManager.default.fileExists(atPath: url.path) else { return }
+
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.currentTime = Double(localFrame) / Double(max(1, project.fps))
+            player.prepareToPlay()
+            player.play()
+            audioPlayer = player
+        } catch {
+            statusMessage = "Audio error: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Editing Operations
+
+    var selectedClipIndex: Int? {
+        project.clips.firstIndex(where: { $0.id == selectedClipID })
+    }
+
+    func updateSelectedClip(_ mutate: (inout CutClip) -> Void) {
+        guard let idx = selectedClipIndex else { return }
+        mutate(&project.clips[idx])
+        project.recalculateTimeline()
+    }
+
+    func addClip() {
+        let newID = "clip_\(Int.random(in: 1000...9999))"
+        let newClip = CutClip(
+            id: newID,
+            sceneType: "headline_card",
+            kicker: "NEW CUT",
+            headline: "새 컷 헤드라인",
+            accent: "#D9383A",
+            mode: "overlay",
+            text: "새로운 자막을 입력하세요.",
+            chunks: ["새로운 자막을 입력하세요."],
+            audio: nil,
+            broll: nil,
+            startFrame: 0,
+            durationInFrames: project.fps * 3,
+            gapAfterFrames: 5
+        )
+        project.clips.append(newClip)
+        project.recalculateTimeline()
+        selectedClipID = newID
+        if let added = project.clips.last {
+            seek(to: added.startFrame)
+        }
+    }
+
+    func duplicateSelectedClip() {
+        guard let idx = selectedClipIndex else { return }
+        var copy = project.clips[idx]
+        copy.id = "clip_\(Int.random(in: 1000...9999))"
+        project.clips.insert(copy, at: idx + 1)
+        project.recalculateTimeline()
+        selectedClipID = copy.id
+    }
+
+    func deleteSelectedClip() {
+        guard project.clips.count > 1, let idx = selectedClipIndex else { return }
+        project.clips.remove(at: idx)
+        project.recalculateTimeline()
+        selectedClipID = project.clips[min(idx, project.clips.count - 1)].id
+    }
+
+    func moveSelectedClip(by offset: Int) {
+        guard let idx = selectedClipIndex else { return }
+        let target = idx + offset
+        guard target >= 0 && target < project.clips.count else { return }
+        let item = project.clips.remove(at: idx)
+        project.clips.insert(item, at: target)
+        project.recalculateTimeline()
+    }
+
+    func toggleFormat() {
+        if project.format == "shorts" {
+            project.format = "longform"
+            project.width = 1920
+            project.height = 1080
+        } else {
+            project.format = "shorts"
+            project.width = 1080
+            project.height = 1920
+        }
+    }
+
+    func importMedia(kind: String) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = kind == "audio" ? [.audio, .mp3, .wav] : [.image, .movie]
+
+        guard panel.runModal() == .OK, let srcURL = panel.url else { return }
+        let subDir = kind == "audio" ? "audio" : "broll"
+        let destDir = projectRoot.appendingPathComponent("public").appendingPathComponent(subDir)
+        try? FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
+
+        let safeName = "\(Int(Date().timeIntervalSince1970))_\(srcURL.lastPathComponent)"
+        let destURL = destDir.appendingPathComponent(safeName)
+        do {
+            try FileManager.default.copyItem(at: srcURL, to: destURL)
+            let rel = "\(subDir)/\(safeName)"
+            if kind == "audio" {
+                updateSelectedClip { $0.audio = rel }
+            } else {
+                updateSelectedClip { clip in
+                    var b = clip.broll ?? BrollConfig()
+                    b.src = rel
+                    b.layout = nil
+                    b.items = nil
+                    b.cuts = nil
+                    clip.broll = b
+                }
+            }
+            statusMessage = "Imported \(safeName)"
+        } catch {
+            statusMessage = "Import failed: \(error.localizedDescription)"
+        }
+    }
+
+    func saveProject() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(project)
+            try data.write(to: projectFileURL)
+            statusMessage = "Saved → \(projectFileURL.lastPathComponent)"
+        } catch {
+            statusMessage = "Save error: \(error.localizedDescription)"
+        }
+    }
+
+    func exportMP4() {
+        saveProject()
+        pause()
+        isExporting = true
+        exportProgress = 0
+        statusMessage = "Exporting native H.264 MP4..."
+
+        let outURL = projectRoot.appendingPathComponent("out/\(project.id)_native.mp4")
+        let projectSnapshot = project
+        let rootSnapshot = projectRoot
+
+        Task {
+            do {
+                try await VideoExporter.export(
+                    project: projectSnapshot,
+                    projectRoot: rootSnapshot,
+                    outputURL: outURL
+                ) { prog in
+                    Task { @MainActor in
+                        self.exportProgress = prog
+                        self.statusMessage = "Exporting MP4... \(Int(prog * 100))%"
+                    }
+                }
+                self.isExporting = false
+                self.statusMessage = "Exported → out/\(projectSnapshot.id)_native.mp4"
+                NSWorkspace.shared.activateFileViewerSelecting([outURL])
+            } catch {
+                self.isExporting = false
+                self.statusMessage = "Export failed: \(error.localizedDescription)"
+            }
+        }
+    }
+}

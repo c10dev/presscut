@@ -18,6 +18,18 @@ Designed for current-affairs, geopolitics, and documentary YouTube creators who 
 
 ## Quick Start
 
+### Option A: Native macOS App (Swift 6 + SwiftUI + AVFoundation)
+```bash
+cd macos
+swift run
+# Or open directly in Xcode:
+open Package.swift
+```
+- Native Apple Silicon hardware H.264 MP4 export (`AVAssetWriter` + `AVMutableComposition`)
+- Shortcuts: `Space` (Play/Pause), `←` / `→` (Frame Step), `⌘S` (Save)
+- Shares the exact same `projects/*.json` and `public/` media folders as the web studio.
+
+### Option B: Web Studio (React + Remotion Player)
 ```bash
 npm install
 npm run dev

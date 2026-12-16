@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Option B: Radar / Orbital Observer Owl Mark (Geopolitics & Deep Dive) -->
+  <rect width="400" height="400" fill="#0E0F12"/>
+  <g transform="translate(200,200)">
+    <!-- Subtle outer orbital/radar ring -->
+    <circle cx="0" cy="0" r="136" fill="none" stroke="#F4F1EA" stroke-width="2" stroke-opacity="0.22" stroke-dasharray="6 6"/>
+    <circle cx="0" cy="0" r="112" fill="none" stroke="#F4F1EA" stroke-width="2.5" stroke-opacity="0.45"/>
+    <!-- Angular brow V-crest -->
+    <polyline points="-78,-58 -36,-28 0,-42 36,-28 78,-58" fill="none" stroke="#F4F1EA" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter"/>
+    <!-- Twin radar-lens eyes -->
+    <circle cx="-42" cy="4" r="34" fill="none" stroke="#F4F1EA" stroke-width="8"/>
+    <circle cx="42" cy="4" r="34" fill="none" stroke="#F4F1EA" stroke-width="8"/>
+    <circle cx="-42" cy="4" r="11" fill="#F4F1EA"/>
+    <circle cx="42" cy="4" r="11" fill="#E63946"/>
+    <!-- Sharp triangular beak -->
+    <polygon points="0,24 14,56 -14,56" fill="#F4F1EA"/>
+    <!-- Crosshair ticks -->
+    <line x1="0" y1="-148" x2="0" y2="-124" stroke="#E63946" stroke-width="3"/>
+    <line x1="0" y1="124" x2="0" y2="148" stroke="#F4F1EA" stroke-width="2" stroke-opacity="0.45"/>
+  </g>
+</svg>

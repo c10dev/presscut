@@ -1,0 +1,338 @@
+{
+  "id": "shorts_01",
+  "title": "냉전 이후, 다음 전쟁터는 우주?",
+  "format": "shorts",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "totalFrames": 2505,
+  "brandSymbol": "assets/brand_symbol.svg",
+  "clips": [
+    {
+      "id": "clip_01",
+      "sceneType": "radar_blackout",
+      "kicker": "BREAKING SCENARIO",
+      "headline": "총 한 발 없는 마비전",
+      "accent": "#D9383A",
+      "mode": "overlay",
+      "text": "내일 아침, 스마트폰 GPS랑 카드 결제가 한꺼번에 멈춘다면 어떨까요?",
+      "chunks": [
+        "내일 아침,",
+        "스마트폰 GPS랑 카드 결제가",
+        "한꺼번에 멈춘다면 어떨까요?"
+      ],
+      "audio": "audio/shorts_01/s01_l01.mp3",
+      "broll": {
+        "src": "broll/hook_earth_orbit.jpg",
+        "credit": "NASA EARTH OBSERVATION"
+      },
+      "startFrame": 0,
+      "durationInFrames": 161,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_02",
+      "sceneType": "radar_blackout",
+      "kicker": "BREAKING SCENARIO",
+      "headline": "총 한 발 없는 마비전",
+      "accent": "#D9383A",
+      "mode": "full_broll",
+      "text": "총 한 발 안 쏘고 한 나라를 마비시키는 전쟁, 그게 바로 현대의 우주전입니다.",
+      "chunks": [
+        "총 한 발 안 쏘고",
+        "한 나라를 마비시키는 전쟁,",
+        "그게 바로 현대의 우주전입니다."
+      ],
+      "audio": "audio/shorts_01/s01_l02.mp3",
+      "broll": {
+        "src": "broll/cut_02_satellite.jpg",
+        "credit": "NASA ORBITAL ARCHIVE"
+      },
+      "startFrame": 166,
+      "durationInFrames": 158,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_03",
+      "sceneType": "coldwar_vs_leo",
+      "kicker": "1969 VS 2026",
+      "headline": "체제 과시에서 군사 인프라로",
+      "accent": "#6CA8D6",
+      "mode": "full_broll",
+      "text": "냉전 시대 미소 우주경쟁은 누가 먼저 달에 가나 겨루는 체제 과시였습니다.",
+      "chunks": [
+        "냉전 시대 미·소 우주경쟁은",
+        "누가 먼저 달에 가나 겨루는",
+        "체제 과시였습니다."
+      ],
+      "audio": "audio/shorts_01/s02_l01.mp3",
+      "broll": {
+        "src": "broll/shift_apollo11.jpg",
+        "credit": "NASA APOLLO 11 ARCHIVE"
+      },
+      "startFrame": 329,
+      "durationInFrames": 154,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_04",
+      "sceneType": "coldwar_vs_leo",
+      "kicker": "1969 VS 2026",
+      "headline": "체제 과시에서 군사 인프라로",
+      "accent": "#6CA8D6",
+      "mode": "overlay",
+      "text": "하지만 1991년 걸프전 이후 위성은 전쟁의 필수 눈과 귀가 됐고,",
+      "chunks": [
+        "하지만 1991년 걸프전 이후",
+        "위성은 전쟁의 필수 눈과 귀가 됐고,"
+      ],
+      "audio": "audio/shorts_01/s02_l02.mp3",
+      "broll": {
+        "src": "broll/cut_04_gps_orbit.jpg",
+        "credit": "NASA CUBESAT / LEO"
+      },
+      "startFrame": 488,
+      "durationInFrames": 165,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_05",
+      "sceneType": "coldwar_vs_leo",
+      "kicker": "1969 VS 2026",
+      "headline": "체제 과시에서 군사 인프라로",
+      "accent": "#6CA8D6",
+      "mode": "full_broll",
+      "text": "지금은 민간 위성까지 전장 통신과 드론을 움직입니다.",
+      "chunks": [
+        "지금은 민간 위성까지",
+        "전장 통신과 드론을 움직입니다."
+      ],
+      "audio": "audio/shorts_01/s02_l03.mp3",
+      "broll": {
+        "layout": "triptych",
+        "credit": "NASA / SPACEX / ROCKET LAB",
+        "items": [
+          {
+            "src": "broll/spacex_falcon9.jpg",
+            "label": "01 · SPACEX FALCON 9 (PAD 39A)"
+          },
+          {
+            "src": "broll/spacex_booster.jpg",
+            "label": "02 · REUSABLE LAUNCH FLEET"
+          },
+          {
+            "src": "broll/commercial_satellite.jpg",
+            "label": "03 · ROCKET LAB SMALLSAT"
+          }
+        ]
+      },
+      "startFrame": 658,
+      "durationInFrames": 108,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_06",
+      "sceneType": "three_powers",
+      "kicker": "COUNTERSPACE ARMS RACE",
+      "headline": "강대국의 위성 공격 무기",
+      "accent": "#D9383A",
+      "mode": "full_broll",
+      "text": "그러자 강대국들도 대놓고 위성 공격 무기를 꺼내 들었습니다.",
+      "chunks": [
+        "그러자 강대국들도 대놓고",
+        "위성 공격 무기를 꺼내 들었습니다."
+      ],
+      "audio": "audio/shorts_01/s03_l01.mp3",
+      "broll": {
+        "credit": "NASA LAUNCH ARCHIVE",
+        "cuts": [
+          {
+            "src": "broll/weapons_launch.jpg"
+          },
+          {
+            "src": "broll/cut_07_rocket_pad.jpg"
+          }
+        ]
+      },
+      "startFrame": 771,
+      "durationInFrames": 130,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_07",
+      "sceneType": "three_powers",
+      "kicker": "COUNTERSPACE ARMS RACE",
+      "headline": "강대국의 위성 공격 무기",
+      "accent": "#D9383A",
+      "mode": "overlay",
+      "text": "미국은 미사일을 막는다는 골든 돔 요격 위성을 추진 중인데, 이건 상대 위성도 부술 수 있습니다.",
+      "chunks": [
+        "미국은 미사일을 막는다는",
+        "‘골든 돔’ 요격 위성을 추진 중인데,",
+        "이건 상대 위성도 부술 수 있습니다."
+      ],
+      "audio": "audio/shorts_01/s03_l02.mp3",
+      "broll": {
+        "src": "broll/cut_07_rocket_pad.jpg",
+        "credit": "NASA KSC ARCHIVE"
+      },
+      "startFrame": 906,
+      "durationInFrames": 219,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_08",
+      "sceneType": "three_powers",
+      "kicker": "COUNTERSPACE ARMS RACE",
+      "headline": "강대국의 위성 공격 무기",
+      "accent": "#D9383A",
+      "mode": "overlay",
+      "text": "중국은 이미 위성 요격 시험에 나섰고, 러시아는 위성을 대량 파괴하는 우주 핵무기까지 거론되는 상황이죠.",
+      "chunks": [
+        "중국은 이미 위성 요격 시험에 나섰고,",
+        "러시아는 위성을 대량 파괴하는",
+        "우주 핵무기까지 거론되는 상황이죠."
+      ],
+      "audio": "audio/shorts_01/s03_l03.mp3",
+      "broll": {
+        "src": "broll/cut_11_earth_limb.jpg",
+        "credit": "NASA ORBITAL STATION"
+      },
+      "startFrame": 1130,
+      "durationInFrames": 207,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_09",
+      "sceneType": "debris_counter",
+      "kicker": "KESSLER SYNDROME",
+      "headline": "150만 개의 우주 쓰레기",
+      "accent": "#E2A83B",
+      "mode": "full_broll",
+      "text": "그런데도 왜 당장 전면 우주전이 안 터질까요? 바로 공멸 때문입니다.",
+      "chunks": [
+        "그런데도 왜 당장",
+        "전면 우주전이 안 터질까요?",
+        "바로 ‘공멸’ 때문입니다."
+      ],
+      "audio": "audio/shorts_01/s04_l01.mp3",
+      "broll": {
+        "src": "broll/kessler_orbit.jpg",
+        "credit": "NASA ORBITAL HORIZON"
+      },
+      "startFrame": 1342,
+      "durationInFrames": 140,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_10",
+      "sceneType": "debris_counter",
+      "kicker": "KESSLER SYNDROME",
+      "headline": "150만 개의 우주 쓰레기",
+      "accent": "#E2A83B",
+      "mode": "overlay",
+      "text": "지금 지구 궤도엔 1에서 10센티미터 우주 쓰레기만 약 150만 개가 떠돕니다.",
+      "chunks": [
+        "지금 지구 궤도엔",
+        "1~10cm 우주 쓰레기만",
+        "약 150만 개가 떠돕니다."
+      ],
+      "audio": "audio/shorts_01/s04_l02.mp3",
+      "broll": {
+        "src": "broll/cut_11_earth_limb.jpg",
+        "credit": "NASA / ESA DEBRIS"
+      },
+      "startFrame": 1487,
+      "durationInFrames": 168,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_11",
+      "sceneType": "debris_counter",
+      "kicker": "KESSLER SYNDROME",
+      "headline": "150만 개의 우주 쓰레기",
+      "accent": "#E2A83B",
+      "mode": "overlay",
+      "text": "위성을 미사일로 부수면 파편이 연쇄 충돌해, 공격한 나라의 위성과 전 세계 통신까지 다 같이 마비되죠.",
+      "chunks": [
+        "위성을 미사일로 부수면",
+        "파편이 연쇄 충돌해,",
+        "공격한 나라의 위성과",
+        "전 세계 통신까지 다 같이 마비되죠."
+      ],
+      "audio": "audio/shorts_01/s04_l03.mp3",
+      "broll": {
+        "src": "broll/cut_02_satellite.jpg",
+        "credit": "NASA ORBITAL ARCHIVE"
+      },
+      "startFrame": 1660,
+      "durationInFrames": 228,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_12",
+      "sceneType": "editorial_quote",
+      "kicker": "THE ECONOMIST · EDITORIAL",
+      "headline": "이미 시작된 소리 없는 우주전",
+      "accent": "#D9383A",
+      "mode": "full_broll",
+      "text": "그래서 실제 우주전은 미사일 대신 전파 교란, 해킹, 근접 감시 위성 같은 소리 없는 전쟁으로 이미 진행 중입니다.",
+      "chunks": [
+        "그래서 실제 우주전은 미사일 대신",
+        "전파 교란 · 해킹 · 근접 감시 위성 같은",
+        "‘소리 없는 전쟁’으로 진행 중입니다."
+      ],
+      "audio": "audio/shorts_01/s05_l01.mp3",
+      "broll": {
+        "src": "broll/cut_10_debris_viz.jpg",
+        "credit": "NASA ISS OPERATIONS"
+      },
+      "startFrame": 1893,
+      "durationInFrames": 269,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_13",
+      "sceneType": "editorial_quote",
+      "kicker": "THE ECONOMIST · EDITORIAL",
+      "headline": "이미 시작된 소리 없는 우주전",
+      "accent": "#D9383A",
+      "mode": "overlay",
+      "text": "이코노미스트의 말처럼, 지구가 평화롭지 않은 한 우주도 평화롭지 않을 것입니다.",
+      "chunks": [
+        "이코노미스트의 말처럼,",
+        "지구가 평화롭지 않은 한",
+        "우주도 평화롭지 않을 것입니다."
+      ],
+      "audio": "audio/shorts_01/s05_l02.mp3",
+      "broll": {
+        "src": "broll/outro_earth_lights.jpg",
+        "credit": "NASA EARTH AT NIGHT"
+      },
+      "startFrame": 2167,
+      "durationInFrames": 175,
+      "gapAfterFrames": 5
+    },
+    {
+      "id": "clip_14",
+      "sceneType": "editorial_quote",
+      "kicker": "THE ECONOMIST · EDITORIAL",
+      "headline": "이미 시작된 소리 없는 우주전",
+      "accent": "#D9383A",
+      "mode": "full_broll",
+      "text": "여러분은 인류가 우주에서 새 규칙을 만들 수 있다고 보시나요?",
+      "chunks": [
+        "여러분은 인류가 우주에서",
+        "새 규칙을 만들 수 있다고 보시나요?"
+      ],
+      "audio": "audio/shorts_01/s05_l03.mp3",
+      "broll": {
+        "src": "broll/outro_earth_lights.jpg",
+        "credit": "NASA EARTH AT NIGHT"
+      },
+      "startFrame": 2347,
+      "durationInFrames": 123,
+      "gapAfterFrames": 5
+    }
+  ]
+}

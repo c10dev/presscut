@@ -1,0 +1,37 @@
+{
+  "name": "presscut",
+  "version": "0.1.0",
+  "description": "Extensible local-first editorial video cut-editor powered by React, Remotion Player, and Swiss-editorial motion graphics.",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"tsx watch server/index.ts\" \"vite --port 5173\"",
+    "build": "tsc --noEmit && vite build",
+    "studio": "remotion studio src/remotion/index.ts",
+    "render": "remotion render src/remotion/index.ts PressCut out/output.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/google-fonts": "^4.0.550",
+    "@remotion/player": "^4.0.550",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "lucide-react": "^1.93.0",
+    "multer": "^2.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6"
+  }
+}

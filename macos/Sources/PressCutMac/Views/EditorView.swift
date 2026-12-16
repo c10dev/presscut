@@ -22,6 +22,14 @@ struct EditorView: View {
 
                 Spacer()
 
+                HStack(spacing: 6) {
+                    Circle().fill(Color.green).frame(width: 7, height: 7)
+                    Text("AI :\(String(store.aiBridgePort))")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                .help("Localhost AI Bridge active at http://127.0.0.1:\(store.aiBridgePort) + Live JSON Hot-Reload")
+
                 Text(store.statusMessage)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)

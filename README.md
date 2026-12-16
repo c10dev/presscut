@@ -53,6 +53,20 @@ cp .env.example .env
 3. **Custom B-roll (Single, Rapid Cuts, or 3-Panel Triptych):**
    Upload images or `.mp4` clips in the Inspector, or configure `broll.cuts` / `broll.layout: "triptych"` in `projects/<id>.json`.
 
+## AI Agent Control Bridge (`127.0.0.1:4199`)
+
+`PressCutMac` is designed for **Human-in-the-Loop AI video editing**:
+- **Live JSON Hot-Reload:** Edit `projects/*.json` from any AI coding agent and the open macOS window updates within 0.5s (with automatic `⌘Z` undo protection).
+- **Localhost HTTP Bridge (`127.0.0.1:4199`, loopback-only):**
+  - `GET /state` — Inspect live timeline, playhead frame, and selected clip
+  - `GET /capture?frame=120` — Capture a live PNG preview of any frame for AI visual QA
+  - `POST /seek` — `{"frame": 120}`
+  - `POST /split` — `{"frame": 150}` (blade split at frame)
+  - `POST /clip/update` — `{"id": "clip_01", "mode": "full_broll", "chunks": ["짧은 자막 1", "짧은 자막 2"]}`
+  - `POST /clip/add` / `POST /clip/delete` / `POST /undo` / `POST /save`
+
+All AI mutations push onto the app's 50-step **Undo stack**, so pressing `⌘Z` instantly reverts any AI edit.
+
 ## Project Structure
 ```text
 presscut/

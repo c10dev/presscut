@@ -33,6 +33,12 @@ final class EditorStore {
     private var bgmPlayer: AVAudioPlayer?
     private var playingClipID: String?
 
+    // Live JSON Hot-Reload + Localhost AI Bridge
+    private var fileWatchTimer: Timer?
+    private var lastKnownModDate: Date?
+    private var aiBridge: AIBridgeServer?
+    var aiBridgePort: UInt16 = 4199
+
     init() {
         let root = EditorStore.detectProjectRoot()
         self.projectRoot = root
@@ -76,6 +82,75 @@ final class EditorStore {
             self.project = fallback
             self.selectedClipID = fallback.clips.first?.id
         }
+
+        self.lastKnownModDate = Self.fileModDate(fileURL)
+        startFileWatcher()
+        let bridge = AIBridgeServer(port: aiBridgePort, store: self)
+        bridge.start()
+        self.aiBridge = bridge
+    }
+
+    private static func fileModDate(_ url: URL) -> Date? {
+        try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+
+    private func startFileWatcher() {
+        fileWatchTimer?.invalidate()
+        fileWatchTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.checkExternalProjectChange()
+            }
+        }
+    }
+
+    private func checkExternalProjectChange() {
+        guard let mod = Self.fileModDate(projectFileURL), mod != lastKnownModDate else { return }
+        lastKnownModDate = mod
+        guard let data = try? Data(contentsOf: projectFileURL),
+              var reloaded = try? JSONDecoder().decode(PressCutProject.self, from: data) else { return }
+        reloaded.recalculateTimeline()
+        if reloaded == project { return }
+
+        recordUndoSnapshot()
+        project = reloaded
+        if let sid = selectedClipID, !project.clips.contains(where: { $0.id == sid }) {
+            selectedClipID = project.clips.first?.id
+        }
+        currentFrame = min(currentFrame, max(0, project.totalFrames - 1))
+        statusMessage = "Hot-reloaded from disk (⌘Z to undo)"
+    }
+
+    /// Apply a structured patch from AIBridgeServer (always protected by Undo snapshot)
+    func applyAIEdit(clipID: String, patch: [String: Any]) -> Bool {
+        guard let idx = project.clips.firstIndex(where: { $0.id == clipID }) else { return false }
+        recordUndoSnapshot()
+        var clip = project.clips[idx]
+        if let mode = patch["mode"] as? String { clip.mode = mode }
+        if let sceneType = patch["sceneType"] as? String { clip.sceneType = sceneType }
+        if let kicker = patch["kicker"] as? String { clip.kicker = kicker }
+        if let headline = patch["headline"] as? String { clip.headline = headline }
+        if let duration = patch["durationInFrames"] as? Int { clip.durationInFrames = duration }
+        if let gap = patch["gapAfterFrames"] as? Int { clip.gapAfterFrames = gap }
+        if let chunks = patch["chunks"] as? [String], !chunks.isEmpty {
+            clip.chunks = chunks
+            clip.text = chunks.joined(separator: " ")
+        } else if let text = patch["text"] as? String {
+            clip.text = text
+        }
+        if let brollSrc = patch["brollSrc"] as? String {
+            var b = clip.broll ?? BrollConfig()
+            b.src = brollSrc
+            b.layout = nil
+            b.items = nil
+            b.cuts = nil
+            if let credit = patch["brollCredit"] as? String { b.credit = credit }
+            clip.broll = b
+        }
+        project.clips[idx] = clip
+        project.recalculateTimeline()
+        selectedClipID = clipID
+        statusMessage = "AI edited \(clipID) (⌘Z to undo)"
+        return true
     }
 
     static func detectProjectRoot() -> URL {
@@ -474,6 +549,7 @@ final class EditorStore {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(project)
             try data.write(to: projectFileURL, options: .atomic)
+            lastKnownModDate = Self.fileModDate(projectFileURL)
             statusMessage = "Saved → \(projectFileURL.lastPathComponent)"
         } catch {
             statusMessage = "Save error: \(error.localizedDescription)"

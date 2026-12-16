@@ -16,6 +16,12 @@ final class EditorStore {
     var statusMessage: String = "Ready"
     var isExporting: Bool = false
     var exportProgress: Double = 0
+    var isRecording: Bool = false
+    var isMasteringAudio: Bool = false
+    var recordingLevel: Double = 0
+
+    private let voiceRecorder = VoiceRecorder()
+    private var meterTimer: Timer?
 
     // Undo / Redo snapshot stacks (capped at 50 steps)
     private var undoStack: [PressCutProject] = []
@@ -290,6 +296,69 @@ final class EditorStore {
         bgmPlayer = nil
         project.bgm = nil
         statusMessage = "Removed BGM"
+    }
+
+    func toggleRecordingForSelectedClip() {
+        if isRecording {
+            stopAndMasterRecording()
+        } else {
+            startRecordingForSelectedClip()
+        }
+    }
+
+    private func startRecordingForSelectedClip() {
+        guard let idx = selectedClipIndex else {
+            statusMessage = "녹음할 컷을 먼저 선택하세요."
+            return
+        }
+        pause()
+        let clipID = project.clips[idx].id
+        Task {
+            do {
+                try await voiceRecorder.startRecording(tempDir: FileManager.default.temporaryDirectory)
+                self.isRecording = true
+                self.statusMessage = "Recording \(clipID)... (Read script, then click Stop)"
+                self.meterTimer?.invalidate()
+                self.meterTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.recordingLevel = self?.voiceRecorder.currentLevel() ?? 0
+                    }
+                }
+            } catch {
+                self.isRecording = false
+                self.statusMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func stopAndMasterRecording() {
+        guard isRecording, let idx = selectedClipIndex else { return }
+        let clipID = project.clips[idx].id
+        let fps = max(1, project.fps)
+        meterTimer?.invalidate()
+        meterTimer = nil
+        recordingLevel = 0
+        isRecording = false
+        isMasteringAudio = true
+        statusMessage = "Mastering voice (trim + EQ + comp + -14 LUFS)..."
+
+        let destDir = projectRoot.appendingPathComponent("public/audio/recorded")
+        Task {
+            do {
+                let (fileURL, durSec) = try await voiceRecorder.stopAndMaster(destDir: destDir, clipID: clipID)
+                let relPath = "audio/recorded/\(fileURL.lastPathComponent)"
+                let newFrames = max(15, Int(ceil(durSec * Double(fps))))
+                self.updateSelectedClip { clip in
+                    clip.audio = relPath
+                    clip.durationInFrames = newFrames
+                }
+                self.isMasteringAudio = false
+                self.statusMessage = String(format: "Mastered & synced %@ (%.2fs)", fileURL.lastPathComponent, durSec)
+            } catch {
+                self.isMasteringAudio = false
+                self.statusMessage = "Recording failed: \(error.localizedDescription)"
+            }
+        }
     }
 
     func importBgm() {

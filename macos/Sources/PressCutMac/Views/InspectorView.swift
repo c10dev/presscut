@@ -103,6 +103,61 @@ struct InspectorView: View {
 
                     Divider()
 
+                    // In-App Voice Recording + 4-Stage Broadcast Mastering
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("DIRECT VOICE RECORDING (방송 톤 자동 가공)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color.pcVermilion)
+
+                        HStack(spacing: 8) {
+                            Button {
+                                store.toggleRecordingForSelectedClip()
+                            } label: {
+                                Label(
+                                    store.isRecording ? "Stop & Master" : (store.isMasteringAudio ? "Mastering..." : "Record Voice"),
+                                    systemImage: store.isRecording ? "stop.fill" : "mic.fill"
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(store.isRecording ? Color.pcVermilion : Color(red: 42/255, green: 48/255, blue: 60/255))
+                            .disabled(store.isMasteringAudio)
+                            .controlSize(.regular)
+                        }
+
+                        if store.isRecording {
+                            // Live Mic Level Bar
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Color.white.opacity(0.1)
+                                    Color.pcVermilion.frame(width: g.size.width * store.recordingLevel)
+                                }
+                            }
+                            .frame(height: 6)
+
+                            // Teleprompter readout for current clip
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("TELEPROMPTER")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.pcAmber)
+                                Text(clip.chunks.joined(separator: "\n"))
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(Color.pcPaper)
+                                    .lineSpacing(4)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(red: 28/255, green: 18/255, blue: 20/255))
+                            .overlay(Rectangle().stroke(Color.pcVermilion.opacity(0.6), lineWidth: 1))
+                        }
+
+                        Text("고역 필터(80Hz) · 앞뒤 무음 컷 · 컴프레서 · -14 LUFS 자동 적용 + 컷 길이 자동 동기화")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Divider()
+
                     // Native Media Import
                     VStack(alignment: .leading, spacing: 8) {
                         Text("MEDIA (B-ROLL & AUDIO)")

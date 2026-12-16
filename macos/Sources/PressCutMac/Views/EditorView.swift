@@ -34,6 +34,11 @@ struct EditorView: View {
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
 
+                Button("Import .md") { store.importObsidianPanel() }
+                    .keyboardShortcut("i", modifiers: .command)
+                    .help("Import Obsidian script note (⌘I)")
+                    .controlSize(.small)
+
                 Button("Open...") { store.openProjectPanel() }
                     .keyboardShortcut("o", modifiers: .command)
                     .controlSize(.small)

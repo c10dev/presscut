@@ -49,6 +49,7 @@ struct PressCutProject: Codable, Equatable, Sendable {
     var totalFrames: Int
     var brandSymbol: String?
     var bgm: BgmConfig?
+    var obsidianNotePath: String?
     var clips: [CutClip]
 
     mutating func recalculateTimeline() {

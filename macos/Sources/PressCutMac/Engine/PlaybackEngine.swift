@@ -480,6 +480,38 @@ final class EditorStore {
         }
     }
 
+    func importObsidianPanel() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.text, .plainText]
+        let defaultDir = ObsidianImporter.defaultObsidianProjectsDir
+        if FileManager.default.fileExists(atPath: defaultDir.path) {
+            panel.directoryURL = defaultDir
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        importObsidianNote(at: url)
+    }
+
+    @discardableResult
+    func importObsidianNote(at url: URL) -> Bool {
+        do {
+            let imported = try ObsidianImporter.parseNote(at: url)
+            pause()
+            recordUndoSnapshot()
+            project = imported
+            selectedClipID = imported.clips.first?.id
+            currentFrame = 0
+            projectFileURL = projectRoot.appendingPathComponent("projects/\(imported.id).json")
+            saveProject()
+            statusMessage = "Imported Obsidian: \(url.lastPathComponent) (\(imported.clips.count) cuts)"
+            return true
+        } catch {
+            statusMessage = "Obsidian import failed: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     func openProjectPanel() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
@@ -580,6 +612,7 @@ final class EditorStore {
                     }
                 }
                 self.isExporting = false
+                ObsidianImporter.syncStatus(notePath: projectSnapshot.obsidianNotePath, newStatus: "editing")
                 self.statusMessage = "Exported → out/\(projectSnapshot.id)_native.mp4"
                 NSWorkspace.shared.activateFileViewerSelecting([outURL])
             } catch {

@@ -170,6 +170,17 @@ final class AIBridgeServer: @unchecked Sendable {
             await MainActor.run { store.redo() }
             return httpJSON(status: "200 OK", object: ["ok": true])
 
+        case ("POST", "/import/obsidian"):
+            guard let json = parseJSON(bodyString), let notePath = json["path"] as? String else {
+                return httpJSON(status: "400 Bad Request", object: ["error": "Missing 'path' to Obsidian .md note"])
+            }
+            let ok: Bool = await MainActor.run {
+                store.importObsidianNote(at: URL(fileURLWithPath: notePath))
+            }
+            return ok
+                ? httpJSON(status: "200 OK", object: ["ok": true, "path": notePath])
+                : httpJSON(status: "500 Internal Server Error", object: ["error": "Failed to import Obsidian note"])
+
         case ("POST", "/save"):
             await MainActor.run { store.saveProject() }
             return httpJSON(status: "200 OK", object: ["ok": true])

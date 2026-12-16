@@ -186,8 +186,38 @@ enum VideoExporter {
             try? compAudioTrack?.insertTimeRange(CMTimeRange(start: .zero, duration: insertDur), of: srcAudioTrack, at: startTime)
         }
 
+        var audioMixParams: [AVMutableAudioMixInputParameters] = []
+
+        // Optional BGM Track (looped across full video duration at configured documentary volume)
+        if let bgm = project.bgm,
+           let bgmURL = resolveURL(bgm.src),
+           FileManager.default.fileExists(atPath: bgmURL.path),
+           let bgmTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            let bgmAsset = AVURLAsset(url: bgmURL)
+            if let srcBgmTrack = try await bgmAsset.loadTracks(withMediaType: .audio).first {
+                let bgmDur = try await bgmAsset.load(.duration)
+                if CMTimeGetSeconds(bgmDur) > 0.1 {
+                    var cursor = CMTime.zero
+                    while cursor < videoDuration {
+                        let remaining = CMTimeSubtract(videoDuration, cursor)
+                        let slice = CMTimeMinimum(bgmDur, remaining)
+                        try? bgmTrack.insertTimeRange(CMTimeRange(start: .zero, duration: slice), of: srcBgmTrack, at: cursor)
+                        cursor = CMTimeAdd(cursor, slice)
+                    }
+                    let params = AVMutableAudioMixInputParameters(track: bgmTrack)
+                    params.setVolume(Float(max(0, min(1, bgm.volume))), at: .zero)
+                    audioMixParams.append(params)
+                }
+            }
+        }
+
         guard let exportSession = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw ExportError.muxFailed("Unable to create AVAssetExportSession")
+        }
+        if !audioMixParams.isEmpty {
+            let audioMix = AVMutableAudioMix()
+            audioMix.inputParameters = audioMixParams
+            exportSession.audioMix = audioMix
         }
         try await exportSession.export(to: outputURL, as: .mp4)
     }

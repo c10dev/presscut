@@ -30,6 +30,7 @@ final class EditorStore {
     private var playbackStartHostTime: CFTimeInterval = 0
     private var playbackStartFrame: Int = 0
     private var audioPlayer: AVAudioPlayer?
+    private var bgmPlayer: AVAudioPlayer?
     private var playingClipID: String?
 
     init() {
@@ -145,6 +146,7 @@ final class EditorStore {
         playbackStartHostTime = CACurrentMediaTime()
         playbackStartFrame = currentFrame
         syncAudioForCurrentFrame(forceStart: true)
+        startBgmIfConfigured()
 
         // Poll at 60Hz, computing frame strictly from CACurrentMediaTime() so audio never drifts
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
@@ -159,6 +161,7 @@ final class EditorStore {
         timer?.invalidate()
         timer = nil
         audioPlayer?.stop()
+        bgmPlayer?.stop()
         playingClipID = nil
     }
 
@@ -169,10 +172,115 @@ final class EditorStore {
             playbackStartHostTime = CACurrentMediaTime()
             playbackStartFrame = clamped
             syncAudioForCurrentFrame(forceStart: true)
+            startBgmIfConfigured()
         } else {
             audioPlayer?.stop()
+            bgmPlayer?.stop()
             playingClipID = nil
         }
+    }
+
+    private func startBgmIfConfigured() {
+        bgmPlayer?.stop()
+        bgmPlayer = nil
+        guard let bgm = project.bgm,
+              let url = resolvePublicURL(bgm.src),
+              FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            let p = try AVAudioPlayer(contentsOf: url)
+            p.numberOfLoops = -1
+            p.volume = Float(max(0, min(1, bgm.volume)))
+            let sec = Double(currentFrame) / Double(max(1, project.fps))
+            if p.duration > 0 {
+                p.currentTime = sec.truncatingRemainder(dividingBy: p.duration)
+            }
+            p.prepareToPlay()
+            p.play()
+            bgmPlayer = p
+        } catch {
+            statusMessage = "BGM error: \(error.localizedDescription)"
+        }
+    }
+
+    func setBgmVolume(_ vol: Double) {
+        guard project.bgm != nil else { return }
+        project.bgm?.volume = max(0, min(1, vol))
+        bgmPlayer?.volume = Float(max(0, min(1, vol)))
+    }
+
+    func removeBgm() {
+        guard project.bgm != nil else { return }
+        recordUndoSnapshot()
+        bgmPlayer?.stop()
+        bgmPlayer = nil
+        project.bgm = nil
+        statusMessage = "Removed BGM"
+    }
+
+    func importBgm() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.audio, .mp3, .wav]
+        guard panel.runModal() == .OK, let srcURL = panel.url else { return }
+        let destDir = projectRoot.appendingPathComponent("public/audio/bgm")
+        try? FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
+        let safeName = "\(Int(Date().timeIntervalSince1970))_\(srcURL.lastPathComponent)"
+        let destURL = destDir.appendingPathComponent(safeName)
+        do {
+            try FileManager.default.copyItem(at: srcURL, to: destURL)
+            recordUndoSnapshot()
+            project.bgm = BgmConfig(src: "audio/bgm/\(safeName)", volume: project.bgm?.volume ?? 0.14)
+            if isPlaying { startBgmIfConfigured() }
+            statusMessage = "Loaded BGM: \(srcURL.lastPathComponent)"
+        } catch {
+            statusMessage = "BGM import failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Split the active clip cleanly at the current playhead frame (⌘B Blade tool)
+    func splitAtPlayhead() {
+        guard let (idx, clip) = project.activeClip(at: currentFrame) else { return }
+        let local = currentFrame - clip.startFrame
+        guard local >= 15, (clip.durationInFrames - local) >= 15 else {
+            statusMessage = "Move playhead away from clip edges to split"
+            return
+        }
+
+        recordUndoSnapshot()
+        let leftDur = local
+        let rightDur = clip.durationInFrames - local
+
+        var leftClip = clip
+        leftClip.durationInFrames = leftDur
+        leftClip.gapAfterFrames = 0
+
+        var rightClip = clip
+        rightClip.id = "clip_\(Int.random(in: 1000...9999))"
+        rightClip.durationInFrames = rightDur
+        rightClip.audio = nil // Avoid duplicating voiceover; user can attach new audio or trim
+
+        if clip.chunks.count >= 2 {
+            let splitPoint = max(1, min(clip.chunks.count - 1, Int((Double(local) / Double(clip.durationInFrames) * Double(clip.chunks.count)).rounded())))
+            leftClip.chunks = Array(clip.chunks[0..<splitPoint])
+            leftClip.text = leftClip.chunks.joined(separator: " ")
+            rightClip.chunks = Array(clip.chunks[splitPoint...])
+            rightClip.text = rightClip.chunks.joined(separator: " ")
+        }
+
+        project.clips[idx] = leftClip
+        project.clips.insert(rightClip, at: idx + 1)
+        project.recalculateTimeline()
+        selectedClipID = rightClip.id
+        statusMessage = "Split clip at \(formatTimecode(frame: currentFrame, fps: project.fps))"
+    }
+
+    /// Live drag-to-trim from the timeline right edge handle
+    func trimClip(id: String, newDurationInFrames: Int, recordUndo: Bool) {
+        guard let idx = project.clips.firstIndex(where: { $0.id == id }) else { return }
+        if recordUndo { recordUndoSnapshot() }
+        project.clips[idx].durationInFrames = max(15, min(900, newDurationInFrames))
+        project.recalculateTimeline()
     }
 
     private func tickFrame() {

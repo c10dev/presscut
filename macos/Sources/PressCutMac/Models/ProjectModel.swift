@@ -34,6 +34,11 @@ struct CutClip: Codable, Equatable, Identifiable, Sendable {
     var gapAfterFrames: Int
 }
 
+struct BgmConfig: Codable, Equatable, Sendable {
+    var src: String
+    var volume: Double // 0.0 ... 1.0 (default ~0.12 for documentary narration)
+}
+
 struct PressCutProject: Codable, Equatable, Sendable {
     var id: String
     var title: String
@@ -43,6 +48,7 @@ struct PressCutProject: Codable, Equatable, Sendable {
     var height: Int
     var totalFrames: Int
     var brandSymbol: String?
+    var bgm: BgmConfig?
     var clips: [CutClip]
 
     mutating func recalculateTimeline() {

@@ -81,21 +81,25 @@ enum VideoExporter {
             }
 
             let cgImage: CGImage = try await MainActor.run {
-                let view = PreviewCanvasView(project: project, frame: frame, resolveURL: resolver)
-                    .frame(width: CGFloat(width), height: CGFloat(height))
-                let renderer = ImageRenderer(content: view)
-                renderer.scale = 1.0
-                guard let img = renderer.cgImage else {
-                    throw ExportError.pixelBufferFailed
+                try autoreleasepool {
+                    let view = PreviewCanvasView(project: project, frame: frame, resolveURL: resolver)
+                        .frame(width: CGFloat(width), height: CGFloat(height))
+                    let renderer = ImageRenderer(content: view)
+                    renderer.scale = 1.0
+                    guard let img = renderer.cgImage else {
+                        throw ExportError.pixelBufferFailed
+                    }
+                    return img
                 }
-                return img
             }
 
-            guard let pb = makePixelBuffer(from: cgImage, width: width, height: height) else {
-                throw ExportError.pixelBufferFailed
+            try autoreleasepool {
+                guard let pb = makePixelBuffer(from: cgImage, width: width, height: height) else {
+                    throw ExportError.pixelBufferFailed
+                }
+                let pts = CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps))
+                adaptor.append(pb, withPresentationTime: pts)
             }
-            let pts = CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps))
-            adaptor.append(pb, withPresentationTime: pts)
 
             if frame % 15 == 0 {
                 onProgress(Double(frame) / Double(max(1, project.totalFrames)) * 0.85)

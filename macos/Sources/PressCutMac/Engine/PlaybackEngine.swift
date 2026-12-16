@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import Foundation
 import Observation
+import QuartzCore
 
 @MainActor
 @Observable
@@ -16,7 +17,18 @@ final class EditorStore {
     var isExporting: Bool = false
     var exportProgress: Double = 0
 
+    // Undo / Redo snapshot stacks (capped at 50 steps)
+    private var undoStack: [PressCutProject] = []
+    private var redoStack: [PressCutProject] = []
+    private let maxUndoSteps = 50
+
+    var canUndo: Bool { !undoStack.isEmpty }
+    var canRedo: Bool { !redoStack.isEmpty }
+
+    // Drift-free wall-clock playback state
     private var timer: Timer?
+    private var playbackStartHostTime: CFTimeInterval = 0
+    private var playbackStartFrame: Int = 0
     private var audioPlayer: AVAudioPlayer?
     private var playingClipID: String?
 
@@ -67,14 +79,14 @@ final class EditorStore {
 
     static func detectProjectRoot() -> URL {
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        if FileManager.default.fileExists(atPath: cwd.appendingPathComponent("projects/shorts_01.json").path) {
+        if FileManager.default.fileExists(atPath: cwd.appendingPathComponent("projects").path) {
             return cwd
         }
         let parent = cwd.deletingLastPathComponent()
-        if FileManager.default.fileExists(atPath: parent.appendingPathComponent("projects/shorts_01.json").path) {
+        if FileManager.default.fileExists(atPath: parent.appendingPathComponent("projects").path) {
             return parent
         }
-        return URL(fileURLWithPath: "/Users/c10/.gemini/antigravity/scratch/presscut")
+        return cwd
     }
 
     func resolvePublicURL(_ relativePath: String?) -> URL? {
@@ -84,6 +96,41 @@ final class EditorStore {
         }
         return projectRoot.appendingPathComponent("public").appendingPathComponent(relativePath)
     }
+
+    // MARK: - Undo / Redo
+
+    private func recordUndoSnapshot() {
+        if undoStack.last == project { return }
+        undoStack.append(project)
+        if undoStack.count > maxUndoSteps {
+            undoStack.removeFirst()
+        }
+        redoStack.removeAll()
+    }
+
+    func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(project)
+        project = previous
+        if let sid = selectedClipID, !project.clips.contains(where: { $0.id == sid }) {
+            selectedClipID = project.clips.first?.id
+        }
+        currentFrame = min(currentFrame, max(0, project.totalFrames - 1))
+        statusMessage = "Undone"
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(project)
+        project = next
+        if let sid = selectedClipID, !project.clips.contains(where: { $0.id == sid }) {
+            selectedClipID = project.clips.first?.id
+        }
+        currentFrame = min(currentFrame, max(0, project.totalFrames - 1))
+        statusMessage = "Redone"
+    }
+
+    // MARK: - Drift-Free Playback
 
     func togglePlay() {
         if isPlaying { pause() } else { play() }
@@ -95,10 +142,12 @@ final class EditorStore {
             currentFrame = 0
         }
         isPlaying = true
+        playbackStartHostTime = CACurrentMediaTime()
+        playbackStartFrame = currentFrame
         syncAudioForCurrentFrame(forceStart: true)
 
-        let interval = 1.0 / Double(max(1, project.fps))
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+        // Poll at 60Hz, computing frame strictly from CACurrentMediaTime() so audio never drifts
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.tickFrame()
             }
@@ -114,8 +163,11 @@ final class EditorStore {
     }
 
     func seek(to frame: Int) {
-        currentFrame = max(0, min(project.totalFrames - 1, frame))
+        let clamped = max(0, min(project.totalFrames - 1, frame))
+        currentFrame = clamped
         if isPlaying {
+            playbackStartHostTime = CACurrentMediaTime()
+            playbackStartFrame = clamped
             syncAudioForCurrentFrame(forceStart: true)
         } else {
             audioPlayer?.stop()
@@ -124,12 +176,17 @@ final class EditorStore {
     }
 
     private func tickFrame() {
-        if currentFrame + 1 >= project.totalFrames {
+        let elapsed = CACurrentMediaTime() - playbackStartHostTime
+        let targetFrame = playbackStartFrame + Int((elapsed * Double(max(1, project.fps))).rounded(.down))
+        if targetFrame >= project.totalFrames {
+            currentFrame = max(0, project.totalFrames - 1)
             pause()
             return
         }
-        currentFrame += 1
-        syncAudioForCurrentFrame(forceStart: false)
+        if targetFrame != currentFrame {
+            currentFrame = targetFrame
+            syncAudioForCurrentFrame(forceStart: false)
+        }
     }
 
     private func syncAudioForCurrentFrame(forceStart: Bool) {
@@ -168,11 +225,13 @@ final class EditorStore {
 
     func updateSelectedClip(_ mutate: (inout CutClip) -> Void) {
         guard let idx = selectedClipIndex else { return }
+        recordUndoSnapshot()
         mutate(&project.clips[idx])
         project.recalculateTimeline()
     }
 
     func addClip() {
+        recordUndoSnapshot()
         let newID = "clip_\(Int.random(in: 1000...9999))"
         let newClip = CutClip(
             id: newID,
@@ -199,6 +258,7 @@ final class EditorStore {
 
     func duplicateSelectedClip() {
         guard let idx = selectedClipIndex else { return }
+        recordUndoSnapshot()
         var copy = project.clips[idx]
         copy.id = "clip_\(Int.random(in: 1000...9999))"
         project.clips.insert(copy, at: idx + 1)
@@ -208,6 +268,7 @@ final class EditorStore {
 
     func deleteSelectedClip() {
         guard project.clips.count > 1, let idx = selectedClipIndex else { return }
+        recordUndoSnapshot()
         project.clips.remove(at: idx)
         project.recalculateTimeline()
         selectedClipID = project.clips[min(idx, project.clips.count - 1)].id
@@ -217,12 +278,14 @@ final class EditorStore {
         guard let idx = selectedClipIndex else { return }
         let target = idx + offset
         guard target >= 0 && target < project.clips.count else { return }
+        recordUndoSnapshot()
         let item = project.clips.remove(at: idx)
         project.clips.insert(item, at: target)
         project.recalculateTimeline()
     }
 
     func toggleFormat() {
+        recordUndoSnapshot()
         if project.format == "shorts" {
             project.format = "longform"
             project.width = 1920
@@ -231,6 +294,34 @@ final class EditorStore {
             project.format = "shorts"
             project.width = 1080
             project.height = 1920
+        }
+    }
+
+    func openProjectPanel() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            let data = try Data(contentsOf: url)
+            var loaded = try JSONDecoder().decode(PressCutProject.self, from: data)
+            loaded.recalculateTimeline()
+            pause()
+            MediaCache.shared.clear()
+            undoStack.removeAll()
+            redoStack.removeAll()
+            projectFileURL = url
+            // If file is inside a projects/ folder, treat parent as projectRoot
+            let parent = url.deletingLastPathComponent()
+            projectRoot = parent.lastPathComponent == "projects" ? parent.deletingLastPathComponent() : parent
+            project = loaded
+            selectedClipID = loaded.clips.first?.id
+            currentFrame = 0
+            statusMessage = "Opened \(url.lastPathComponent)"
+        } catch {
+            statusMessage = "Open failed: \(error.localizedDescription)"
         }
     }
 
@@ -274,7 +365,7 @@ final class EditorStore {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(project)
-            try data.write(to: projectFileURL)
+            try data.write(to: projectFileURL, options: .atomic)
             statusMessage = "Saved → \(projectFileURL.lastPathComponent)"
         } catch {
             statusMessage = "Save error: \(error.localizedDescription)"

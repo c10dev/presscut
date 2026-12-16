@@ -153,7 +153,8 @@ struct PreviewCanvasView: View {
 
     @ViewBuilder
     private func imageView(src: String, localFrame: Int, duration: Int) -> some View {
-        if let url = resolveURL(src), let nsImage = NSImage(contentsOf: url) {
+        if let url = resolveURL(src),
+           let nsImage = MediaCache.shared.mediaImage(for: url, localFrame: localFrame, fps: project.fps) {
             let zoom = 1.03 + 0.08 * min(1.0, Double(localFrame) / Double(max(1, duration)))
             Image(nsImage: nsImage)
                 .resizable()

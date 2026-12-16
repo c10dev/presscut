@@ -26,6 +26,20 @@ struct EditorView: View {
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
 
+                Button("Open...") { store.openProjectPanel() }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .controlSize(.small)
+
+                Button { store.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .disabled(!store.canUndo)
+                    .keyboardShortcut("z", modifiers: .command)
+                    .controlSize(.small)
+
+                Button { store.redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .disabled(!store.canRedo)
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .controlSize(.small)
+
                 Button(store.project.format == "shorts" ? "9:16 Shorts" : "16:9 Longform") {
                     store.toggleFormat()
                 }

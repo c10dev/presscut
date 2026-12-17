@@ -151,7 +151,7 @@ struct InspectorView: View {
                             .overlay(Rectangle().stroke(Color.pcVermilion.opacity(0.6), lineWidth: 1))
                         }
 
-                        Text("고역 필터(80Hz) · 앞뒤 무음 컷 · 컴프레서 · -14 LUFS 자동 적용 + 컷 길이 자동 동기화")
+                        Text("110Hz 저역 컷 · 220Hz 울림 제거 · 3.2k/8.5kHz 해상력 부스트 · 룸 노이즈 억제 · -14 LUFS (256k)")
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }

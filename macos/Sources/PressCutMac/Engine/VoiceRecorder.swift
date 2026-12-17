@@ -103,15 +103,26 @@ final class VoiceRecorder {
         return nil
     }
 
-    /// 4-Stage YouTube Broadcast Voice Mastering with `-nostdin` + null stdio + 15s watchdog timeout.
+    /// Studio Documentary Voice Mastering Chain (De-boom + Presence/Air EQ + Gentle Comp + -14 LUFS):
+    /// 1) 110Hz High-pass (cut low rumble / proximity boom)
+    /// 2) Gentle FFT denoise (-25dB floor to tame room reverb tail)
+    /// 3) Leading & trailing silence trim
+    /// 4) 220Hz -4.5dB mud/boom cut (removes boxy room resonance)
+    /// 5) 3.2kHz +3.2dB presence boost & 8.5kHz +2.0dB air boost (crisp consonant clarity)
+    /// 6) Slower-attack compressor (18ms attack preserves consonant transients)
+    /// 7) -14 LUFS loudness normalization at 256kbps AAC 48kHz
     private nonisolated static func runBroadcastMastering(ffmpegPath: String, input: URL, output: URL) -> Bool {
         let filterChain = [
-            "highpass=f=80",
+            "highpass=f=110",
+            "afftdn=nf=-25:nt=w",
             "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB:detection=peak",
             "areverse",
             "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-42dB:detection=peak",
             "areverse",
-            "acompressor=threshold=-20dB:ratio=3:attack=10:release=120:makeup=3",
+            "equalizer=f=220:t=q:w=1.2:g=-4.5",
+            "equalizer=f=3200:t=q:w=1.4:g=3.2",
+            "equalizer=f=8500:t=q:w=1.0:g=2.0",
+            "acompressor=threshold=-18dB:ratio=2.4:attack=18:release=140:makeup=2",
             "loudnorm=I=-14:TP=-1.5:LRA=11",
         ].joined(separator: ",")
 
@@ -122,7 +133,7 @@ final class VoiceRecorder {
             "-y", "-loglevel", "error",
             "-i", input.path,
             "-af", filterChain,
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+            "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
             output.path,
         ]
         // Crucial on macOS GUI apps: detach stdio so ffmpeg never blocks on TTY/SIGTTIN

@@ -19,7 +19,7 @@ enum VoiceRecorderError: Error, LocalizedError {
 }
 
 /// Records clean 48kHz PCM WAV from the Mac microphone and runs a 4-stage broadcast
-/// mastering chain (highpass, silence trim, compressor, -14 LUFS loudnorm) via ffmpeg.
+/// mastering chain (highpass, silence trim, compressor, -14 LUFS loudnorm) off the main thread.
 @MainActor
 final class VoiceRecorder {
     private var recorder: AVAudioRecorder?
@@ -52,7 +52,7 @@ final class VoiceRecorder {
     func currentLevel() -> Double {
         guard let recorder, recorder.isRecording else { return 0 }
         recorder.updateMeters()
-        let db = Double(recorder.averagePower(forChannel: 0)) // -160 ... 0 dB
+        let db = Double(recorder.averagePower(forChannel: 0))
         return max(0, min(1, (db + 55.0) / 55.0))
     }
 
@@ -68,14 +68,22 @@ final class VoiceRecorder {
         let timestamp = Int(Date().timeIntervalSince1970)
         let masteredURL = destDir.appendingPathComponent("rec_\(clipID)_\(timestamp).m4a")
 
+        // Run ffmpeg completely off @MainActor so the UI never freezes
+        let masteredOK: Bool = await Task.detached(priority: .userInitiated) {
+            guard let ffmpegPath = Self.findFFmpeg() else { return false }
+            return Self.runBroadcastMastering(ffmpegPath: ffmpegPath, input: rawURL, output: masteredURL)
+        }.value
+
         let finalURL: URL
-        if let ffmpegPath = Self.findFFmpeg(),
-           Self.runBroadcastMastering(ffmpegPath: ffmpegPath, input: rawURL, output: masteredURL) {
+        if masteredOK {
             try? FileManager.default.removeItem(at: rawURL)
             finalURL = masteredURL
         } else {
-            // Graceful fallback if ffmpeg is unavailable
+            try? FileManager.default.removeItem(at: masteredURL)
             let fallbackURL = destDir.appendingPathComponent("rec_\(clipID)_\(timestamp).wav")
+            if FileManager.default.fileExists(atPath: fallbackURL.path) {
+                try? FileManager.default.removeItem(at: fallbackURL)
+            }
             try FileManager.default.moveItem(at: rawURL, to: fallbackURL)
             finalURL = fallbackURL
         }
@@ -95,11 +103,7 @@ final class VoiceRecorder {
         return nil
     }
 
-    /// 4-Stage YouTube Broadcast Voice Mastering:
-    /// 1) 80Hz High-pass (rumble/AC cut)
-    /// 2) Leading & trailing silence trim (snappy pacing)
-    /// 3) Broadcast dynamic compressor (consistent volume)
-    /// 4) -14 LUFS loudness normalization (YouTube standard)
+    /// 4-Stage YouTube Broadcast Voice Mastering with `-nostdin` + null stdio + 15s watchdog timeout.
     private nonisolated static func runBroadcastMastering(ffmpegPath: String, input: URL, output: URL) -> Bool {
         let filterChain = [
             "highpass=f=80",
@@ -114,16 +118,37 @@ final class VoiceRecorder {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: ffmpegPath)
         process.arguments = [
+            "-nostdin",
             "-y", "-loglevel", "error",
             "-i", input.path,
             "-af", filterChain,
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
             output.path,
         ]
+        // Crucial on macOS GUI apps: detach stdio so ffmpeg never blocks on TTY/SIGTTIN
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
         do {
             try process.run()
+            // Safety watchdog: never allow ffmpeg to hang beyond 15 seconds
+            let watchdog = DispatchWorkItem {
+                if process.isRunning {
+                    process.terminate()
+                }
+            }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 15, execute: watchdog)
             process.waitUntilExit()
-            return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: output.path)
+            watchdog.cancel()
+
+            guard process.terminationStatus == 0,
+                  let attrs = try? FileManager.default.attributesOfItem(atPath: output.path),
+                  let fileSize = attrs[.size] as? Int,
+                  fileSize > 1024 else {
+                return false
+            }
+            return true
         } catch {
             return false
         }

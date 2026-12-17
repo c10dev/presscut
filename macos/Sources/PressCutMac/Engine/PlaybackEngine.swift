@@ -313,9 +313,10 @@ final class EditorStore {
         }
         pause()
         let clipID = project.clips[idx].id
-        Task {
+        Task { [weak self] in
+            guard let self else { return }
             do {
-                try await voiceRecorder.startRecording(tempDir: FileManager.default.temporaryDirectory)
+                try await self.voiceRecorder.startRecording(tempDir: FileManager.default.temporaryDirectory)
                 self.isRecording = true
                 self.statusMessage = "Recording \(clipID)... (Read script, then click Stop)"
                 self.meterTimer?.invalidate()
